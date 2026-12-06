@@ -33,16 +33,16 @@ export class KeystrokeService {
   ) {}
 
   private readonly enrollmentSteps: EnrollmentStep[] = [
-    { step: 1, totalSteps: 10, challengeText: 'the quick brown fox jumps over the lazy dog', instruction: 'Type the text naturally', minQuality: 0.3 },
-    { step: 2, totalSteps: 10, challengeText: 'pack my box with five dozen liquor jugs', instruction: 'Maintain your normal typing rhythm', minQuality: 0.35 },
-    { step: 3, totalSteps: 10, challengeText: 'how vexingly quick daft zebras jump', instruction: 'Focus on consistency', minQuality: 0.4 },
-    { step: 4, totalSteps: 10, challengeText: 'bright vixens jump; dozy fowl quack', instruction: 'Keep steady pace', minQuality: 0.45 },
-    { step: 5, totalSteps: 10, challengeText: 'quick wafting zephyrs vex bold jim', instruction: 'Natural typing speed', minQuality: 0.5 },
-    { step: 6, totalSteps: 10, challengeText: 'the five boxing wizards jump quickly', instruction: 'Don\'t rush or slow down', minQuality: 0.5 },
-    { step: 7, totalSteps: 10, challengeText: 'jaded zombies acted quaintly but kept driving their oxen forward', instruction: 'Longer text, stay consistent', minQuality: 0.55 },
-    { step: 8, totalSteps: 10, challengeText: 'my girl wove six dozen plaid jackets before she quit', instruction: 'Almost there', minQuality: 0.55 },
-    { step: 9, totalSteps: 10, challengeText: 'sixty zippers were quickly picked from the woven jute bag', instruction: 'Final stretch', minQuality: 0.6 },
-    { step: 10, totalSteps: 10, challengeText: 'a quick movement of the enemy will jeopardize six gunboats', instruction: 'Last one - type carefully', minQuality: 0.6 },
+    { step: 1, totalSteps: 10, challengeText: 'hello world', instruction: 'Type naturally', minQuality: 0.2 },
+    { step: 2, totalSteps: 10, challengeText: 'type this text', instruction: 'Keep it natural', minQuality: 0.2 },
+    { step: 3, totalSteps: 10, challengeText: 'the cat sits', instruction: 'Relaxed typing', minQuality: 0.2 },
+    { step: 4, totalSteps: 10, challengeText: 'sun is bright', instruction: 'Normal pace', minQuality: 0.25 },
+    { step: 5, totalSteps: 10, challengeText: 'cats and dogs', instruction: 'Stay relaxed', minQuality: 0.25 },
+    { step: 6, totalSteps: 10, challengeText: 'the quick fox', instruction: 'Just type', minQuality: 0.25 },
+    { step: 7, totalSteps: 10, challengeText: 'morning coffee', instruction: 'Easy now', minQuality: 0.3 },
+    { step: 8, totalSteps: 10, challengeText: 'happy coding', instruction: 'Almost done', minQuality: 0.3 },
+    { step: 9, totalSteps: 10, challengeText: 'simple text here', instruction: 'Final stretch', minQuality: 0.3 },
+    { step: 10, totalSteps: 10, challengeText: 'done and done', instruction: 'Last one', minQuality: 0.35 },
   ];
 
   // ============================================
