@@ -1,0 +1,25 @@
+{
+  "name": "keystroke-dynamics-auth",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "concurrently \"npm:start:gateway\" \"npm:start:frontend\" \"npm:start:processor\"",
+    "start:gateway": "npm run start:dev --workspace=apps/gateway",
+    "start:frontend": "npm run dev --workspace=apps/frontend",
+    "start:processor": "cd apps/keystroke-processor && cargo run",
+    "build": "npm run build --workspaces",
+    "dev": "npm run start",
+    "install:all": "npm install && npm run install:rust",
+    "install:rust": "cd apps/keystroke-processor && cargo build --release"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
