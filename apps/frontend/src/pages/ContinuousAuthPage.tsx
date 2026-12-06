@@ -87,7 +87,7 @@ export function ContinuousAuthPage() {
 
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-12">
+      <div className="w-full text-center py-12">
         <Shield className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
         <h1 className="text-2xl font-bold">Профіль набору відсутній</h1>
         <p className="text-muted-foreground mt-2 mb-6">
@@ -106,7 +106,7 @@ export function ContinuousAuthPage() {
     continuousAuth.riskScore >= 0.4 ? 'bg-yellow-100' : 'bg-green-100';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Безперервна перевірка</h1>
@@ -172,7 +172,7 @@ export function ContinuousAuthPage() {
                 <div className="text-5xl font-bold" style={{ color: riskColor }}>
                   {(continuousAuth.riskScore * 100).toFixed(1)}%
                 </div>
-                <Progress value={continuousAuth.riskScore * 100} className="h-3 mt-4 max-w-md mx-auto" />
+                <Progress value={continuousAuth.riskScore * 100} className="h-3 mt-4" />
                 <p className="text-sm text-muted-foreground mt-2">
                   Стан: <span className="font-medium">{continuousAuth.status ? sessionStatusLabels[continuousAuth.status] : 'Невідомий'}</span>
                 </p>

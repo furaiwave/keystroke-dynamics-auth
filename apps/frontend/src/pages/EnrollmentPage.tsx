@@ -219,7 +219,7 @@ export function EnrollmentPage() {
   const progress = (currentStep / session.totalSteps) * 100;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       {/* Progress Header */}
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -233,7 +233,7 @@ export function EnrollmentPage() {
       </div>
 
       {/* Challenge Text */}
-      <Card>
+      <Card className="w-full">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Target className="h-5 w-5" />
@@ -241,7 +241,7 @@ export function EnrollmentPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="p-6 bg-muted/30 rounded-lg">
+          <div className="p-6 bg-muted/30 rounded-lg w-full">
             <code lang="en" className="text-xl font-mono tracking-wide break-all">
               {challengeText}
             </code>

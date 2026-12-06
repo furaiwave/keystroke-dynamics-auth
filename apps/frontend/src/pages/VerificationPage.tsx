@@ -137,7 +137,7 @@ export function VerificationPage() {
 
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-12">
+      <div className="w-full text-center py-12">
         <Shield className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
         <h1 className="text-2xl font-bold">Профіль набору відсутній</h1>
         <p className="text-muted-foreground mt-2 mb-6">
@@ -151,7 +151,7 @@ export function VerificationPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Підтвердження особи</h1>
         <p className="text-muted-foreground">
