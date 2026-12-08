@@ -7,7 +7,7 @@ A behavioral biometric authentication system based on keystroke dynamics (typing
 ```
 ┌─────────────────┐     ┌──────────────────┐     ┌────────────────────┐
 │   React Frontend │────▶│  NestJS Gateway  │────▶│  Rust Processor    │
-│   (Vite + TS)    │     │  (MySQL + Prisma)│     │  (HTTP REST API)   │
+│   (Vite + TS)    │     │  (MySQL + TypeORM)│     │  (HTTP REST API)   │
 └─────────────────┘     └──────────────────┘     └────────────────────┘
                               │
                               ▼
@@ -29,7 +29,7 @@ A behavioral biometric authentication system based on keystroke dynamics (typing
    - JWT-based authentication (access + refresh tokens)
    - User management and enrollment sessions
    - WebSocket support for continuous authentication
-   - MySQL database with Prisma ORM
+   - MySQL database with TypeORM (schema auto-synchronized outside production)
    - REST API on port 3000
 
 3. **React Frontend** (`apps/frontend`) - Modern SPA with Vite
@@ -71,14 +71,18 @@ This will:
 ### 2. Configure Environment
 
 #### Gateway (MySQL)
-Edit `apps/gateway/.env`:
+Copy `.env.example` to `apps/gateway/.env` and edit it:
 ```env
-DATABASE_URL="mysql://user:password@localhost:3306/keystroke_auth"
-JWT_ACCESS_SECRET="your-secret-key"
-JWT_REFRESH_SECRET="your-refresh-secret"
-PROCESSOR_URL="http://localhost:8081"
+DB_HOST=localhost
+DB_PORT=3306
+DB_USERNAME=root
+DB_PASSWORD=your_mysql_password
+DB_DATABASE=keystroke_auth
+JWT_ACCESS_SECRET=your-super-secret-access-key-min-32-chars
+JWT_REFRESH_SECRET=your-super-secret-refresh-key-min-32-chars
+PROCESSOR_URL=http://localhost:8081
 PORT=3000
-FRONTEND_URL="http://localhost:5173"
+FRONTEND_URL=http://localhost:5173
 ```
 
 #### Processor
@@ -96,11 +100,14 @@ VITE_API_URL=http://localhost:3000/api/v1
 
 ### 3. Setup Database
 
-```bash
-cd apps/gateway
-npx prisma migrate dev --name init
-npx prisma generate
+Create an empty MySQL database named as in `DB_DATABASE`:
+
+```sql
+CREATE DATABASE keystroke_auth CHARACTER SET utf8mb4;
 ```
+
+Tables are created automatically by TypeORM (`synchronize: true`) when the gateway
+starts with `NODE_ENV` other than `production`. In production, use migrations instead.
 
 ### 4. Start All Services
 
@@ -191,14 +198,13 @@ keystroke-dynamics-auth/
 │   │   ├── src/
 │   │   │   ├── main.ts
 │   │   │   ├── app.module.ts
-│   │   │   ├── common/prisma/   # Prisma service
+│   │   │   ├── entities/        # TypeORM entities
 │   │   │   ├── modules/
 │   │   │   │   ├── auth/        # JWT auth
 │   │   │   │   ├── keystroke/   # Enrollment & verification
 │   │   │   │   ├── user/        # User management
 │   │   │   │   ├── processor/   # Rust processor client
 │   │   │   │   └── continuous-auth/ # Continuous auth + WebSocket
-│   │   ├── prisma/schema.prisma # Database schema
 │   │   └── .env
 │   ├── keystroke-processor/     # Rust analysis engine
 │   │   ├── src/
@@ -207,7 +213,8 @@ keystroke-dynamics-auth/
 │   │   │   ├── analyzer.rs      # Timing extraction
 │   │   │   ├── profile.rs       # Profile management
 │   │   │   ├── verification.rs  # Verification logic
-│   │   │   └── statistics.rs    # Statistical utilities
+│   │   │   ├── statistics.rs    # Statistical utilities
+│   │   │   └── bin/evaluate.rs  # Offline accuracy evaluation (CMU benchmark)
 │   │   ├── Cargo.toml
 │   │   └── .env
 │   └── frontend/                # React SPA
@@ -218,8 +225,6 @@ keystroke-dynamics-auth/
 │       │   │   ├── ui/          # Shadcn/ui components
 │       │   │   └── Layout.tsx
 │       │   ├── pages/
-│       │   │   ├── LoginPage.tsx
-│       │   │   ├── RegisterPage.tsx
 │       │   │   ├── DashboardPage.tsx
 │       │   │   ├── EnrollmentPage.tsx
 │       │   │   ├── VerificationPage.tsx
@@ -272,6 +277,31 @@ For digraphs (key pairs), statistics are computed for flight, press-press, and r
 - **Replay Suspected**: Suspiciously perfect consistency (>0.98)
 - **Insufficient Data**: Profile has too few samples
 
+## Accuracy Evaluation
+
+The processor ships an offline evaluator that runs the **production** profile builder and
+verifier on the public CMU Keystroke Dynamics Benchmark (51 subjects x 400 repetitions):
+
+```bash
+cd apps/keystroke-processor
+cargo run --release --bin evaluate -- path/to/DSL-StrongPasswordData.csv [--train 10,50,200]
+```
+
+Dataset: https://www.cs.cmu.edu/~keystroke/ (not committed to this repository).
+Results, protocol and limitations are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+Summary (per-subject EER, mean over 51 subjects; lower is better):
+
+| Enrollment samples | This system | Scaled Manhattan baseline |
+| ---: | ---: | ---: |
+| 10 | 29.5% | 23.0% |
+| 50 | 17.8% | 15.5% |
+| 200 | 8.9% | 9.6% |
+
+**Known issue:** the fixed accept threshold of 0.75 is not calibrated to the score
+distribution. With 10 enrollment samples almost every genuine attempt scores below it.
+See the evaluation document before relying on the default thresholds.
+
 ## Development
 
 ### Run Individual Services
@@ -289,12 +319,8 @@ npm run start:processor
 
 ### Database Commands
 
-```bash
-cd apps/gateway
-npx prisma studio      # Open Prisma Studio
-npx prisma migrate dev # Run migrations
-npx prisma db push     # Push schema changes
-```
+Schema is defined by the TypeORM entities in `apps/gateway/src/entities/` and is
+synchronized automatically on startup when `NODE_ENV` is not `production`.
 
 ### Rust Processor
 
@@ -322,6 +348,7 @@ MIT License - Diploma Project
 
 ## Acknowledgments
 
-- Built with NestJS, React, Rust, Prisma, Tailwind CSS, Shadcn/ui
+- Built with NestJS, TypeORM, React, Rust, Tailwind CSS, Shadcn/ui
+- Accuracy evaluated on the CMU Keystroke Dynamics Benchmark (Killourhy & Maxion, 2009)
 - Statistical analysis using statrs crate
 - WebSocket communication with Socket.io

@@ -3,6 +3,8 @@ name = "keystroke-processor"
 version = "1.0.0"
 edition = "2021"
 description = "High-performance keystroke dynamics analysis engine"
+# `src/bin/evaluate.rs` is a second binary, so plain `cargo run` must keep starting the server.
+default-run = "keystroke-processor"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
