@@ -3,6 +3,7 @@ import { io, Socket } from 'socket.io-client';
 import type { ContinuousAuthSession, ContinuousAuthConfig, KeystrokeSequence } from '@keystroke-auth/shared';
 import { useAuth } from '@/context/AuthContext';
 import { getSessionTokens } from '@/state/sessionStore';
+import { api } from '@/lib/api';
 
 interface ContinuousAuthAlert {
   sessionId: string;
@@ -44,6 +45,7 @@ export function useContinuousAuth() {
     });
     socketRef.current = socket;
     let syncing = false;
+    let refreshed = false;
 
     async function syncSession() {
       if (!socket.connected || syncing) return;
@@ -61,7 +63,20 @@ export function useContinuousAuth() {
       }
     }
 
+    // A rejected handshake is not retried by socket.io. The usual cause is an expired
+    // access token: any API call renews it, after which we connect once more.
+    socket.on('connect_error', async () => {
+      if (socket.active || refreshed) return;
+      refreshed = true;
+      try {
+        await api.getMe();
+        if (socketRef.current === socket) socket.connect();
+      } catch {
+        // The badge keeps showing that there is no connection.
+      }
+    });
     socket.on('connect', () => {
+      refreshed = false;
       setIsConnected(true);
       void syncSession();
     });

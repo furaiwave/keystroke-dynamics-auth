@@ -278,4 +278,35 @@ mod verification_tests {
             }
         }
     }
+
+    #[test]
+    fn features_seen_once_tolerate_human_jitter() {
+        // Every digraph of "abcde" occurs once per sample, so its measured spread is 0.
+        let samples: Vec<_> = (0..5).map(|_| create_test_sequence("user1", "abcde", 80, 70)).collect();
+        let profile = ProfileManager::new().create_profile("user1", &samples).unwrap();
+        let attempt = create_test_sequence("user1", "abcde", 85, 75);
+
+        let result = Verifier::new().verify(&attempt, &profile, 0.75).unwrap();
+
+        assert!(result.details.flight_time_score > 0.8, "{}", result.details.flight_time_score);
+        assert!(result.details.hold_time_score > 0.8, "{}", result.details.hold_time_score);
+    }
+
+    #[test]
+    fn two_observations_of_a_key_cannot_raise_a_timing_anomaly() {
+        let samples = vec![
+            create_test_sequence("user1", "a", 80, 70),
+            create_test_sequence("user1", "a", 81, 70),
+            create_test_sequence("user1", "b", 80, 70),
+            create_test_sequence("user1", "c", 80, 70),
+            create_test_sequence("user1", "d", 80, 70),
+        ];
+        let profile = ProfileManager::new().create_profile("user1", &samples).unwrap();
+        let attempt = create_test_sequence("user1", "a", 100, 70);
+
+        let result = Verifier::new().verify(&attempt, &profile, 0.75).unwrap();
+
+        assert!(!result.details.anomaly_flags.iter()
+            .any(|flag| matches!(flag.r#type, AnomalyType::TimingDeviation)));
+    }
 }

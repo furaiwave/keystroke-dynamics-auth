@@ -84,8 +84,9 @@ export class KeystrokeService {
 
   async submitEnrollmentSequence(
     userId: string,
-    sequence: KeystrokeSequence,
+    input: KeystrokeSequence,
   ): Promise<{ session: EnrollmentSession; stepResult: { success: boolean; quality: number; nextStep?: EnrollmentStep } }> {
+    const sequence = this.fromClient(input);
     const session = await this.enrollmentRepository.findOne({
       where: { userId, status: 'in_progress' },
       order: { startedAt: 'DESC' },
@@ -97,7 +98,6 @@ export class KeystrokeService {
 
     const currentStep = this.enrollmentSteps[session.currentStep];
     if (!currentStep) throw new ConflictException('Enrollment step is unavailable');
-    if (typeof sequence?.typedText !== 'string') throw new BadRequestException('Typed text is required');
     if (sequence.typedText !== currentStep.challengeText) {
       return { session: this.mapEnrollmentSession(session), stepResult: { success: false, quality: 0 } };
     }
@@ -170,10 +170,11 @@ export class KeystrokeService {
 
   async verifySequence(
     userId: string,
-    sequence: KeystrokeSequence,
+    input: KeystrokeSequence,
     stage: AuthStage = 'verification',
     challengeText?: string,
   ): Promise<AuthResponse> {
+    const sequence = this.fromClient(input);
     if (challengeText && sequence.typedText !== challengeText) {
       throw new BadRequestException('Typed text does not match the challenge');
     }
@@ -268,6 +269,17 @@ export class KeystrokeService {
   // ============================================
   // Helper Methods
   // ============================================
+
+  /**
+   * Timings are always derived from the raw key events. Accepting precomputed ones
+   * would let a client submit any typing rhythm it likes.
+   */
+  private fromClient(sequence: KeystrokeSequence): KeystrokeSequence {
+    if (typeof sequence?.typedText !== 'string' || !Array.isArray(sequence.events)) {
+      throw new BadRequestException('Typed text and key events are required');
+    }
+    return { ...sequence, timings: [] };
+  }
 
   private calculateSequenceQuality(analysis: any): number {
     if (!analysis.timings || analysis.timings.length === 0) return 0;

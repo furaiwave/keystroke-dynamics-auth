@@ -14,14 +14,14 @@ import {
   Loader2,
   Keyboard,
   Shield,
-  Eye,
-  EyeOff,
   RefreshCw,
   Trash2,
   AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn, formatScore, getScoreColor, getDecisionColor, decisionLabels } from '@/lib/utils';
+import { PageHeader } from '@/components/PageHeader';
+import { ErrorState, LoadingState, NoProfile } from '@/components/States';
 import type { AnomalyFlag, AuthResponse, KeystrokeSequence } from '@keystroke-auth/shared';
 
 const anomalyLabels: Record<AnomalyFlag['type'], string> = {
@@ -64,7 +64,6 @@ const VERIFICATION_TEXTS = [
 export function VerificationPage() {
   const queryClient = useQueryClient();
   const [selectedText, setSelectedText] = useState(VERIFICATION_TEXTS[0]);
-  const [showPassword, setShowPassword] = useState(false);
   const [lastResult, setLastResult] = useState<AuthResponse | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
@@ -129,35 +128,15 @@ export function VerificationPage() {
     setLastResult(null);
   };
 
-  if (isLoading) return <p role="status" className="text-muted-foreground">Завантажуємо профіль набору…</p>;
-  if (isError) return <div role="alert" className="space-y-3">
-    <p>Не вдалося завантажити профіль набору.</p>
-    <Button variant="outline" onClick={() => void refetch()}>Спробувати ще раз</Button>
-  </div>;
-
+  if (isLoading) return <LoadingState>Завантажуємо профіль набору…</LoadingState>;
+  if (isError) return <ErrorState message="Не вдалося завантажити профіль набору." onRetry={() => void refetch()} />;
   if (!profile) {
-    return (
-      <div className="w-full text-center py-12">
-        <Shield className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
-        <h1 className="text-2xl font-bold">Профіль набору відсутній</h1>
-        <p className="text-muted-foreground mt-2 mb-6">
-          Створіть профіль набору, щоб підтвердити особу.
-        </p>
-        <Button asChild size="lg">
-          <a href="/enrollment">Зареєструвати профіль</a>
-        </Button>
-      </div>
-    );
+    return <NoProfile icon={Shield} description="Створіть профіль набору, щоб підтвердити особу." />;
   }
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Підтвердження особи</h1>
-        <p className="text-muted-foreground">
-          Введіть текст завдання, щоб підтвердити особу за ритмом набору.
-        </p>
-      </div>
+      <PageHeader title="Підтвердження особи" description="Введіть текст завдання, щоб підтвердити особу за ритмом набору." />
 
       {/* Profile Info */}
       <Card>
@@ -166,8 +145,8 @@ export function VerificationPage() {
             <CardTitle>Ваш профіль</CardTitle>
             <CardDescription>
               Якість: <span className={getScoreColor(profile.qualityScore)}>{formatScore(profile.qualityScore)}</span>
-              · Зразки: {profile.sampleCount}
-              · Швидкість: {profile.statistics.typingSpeed.toFixed(0)} симв./хв
+              {' '}· Зразки: {profile.sampleCount}
+              {' '}· Швидкість: {profile.statistics.typingSpeed.toFixed(0)} симв./хв
             </CardDescription>
           </div>
           <div className="flex gap-2">
@@ -198,7 +177,7 @@ export function VerificationPage() {
                 key={index}
                 variant={selectedText === text ? 'default' : 'outline'}
                 className="w-full justify-start text-left"
-                onClick={() => setSelectedText(text)}
+                onClick={() => { setSelectedText(text); handleRetry(); }}
                 disabled={recorder.isRecording || isVerifying}
               >
                 <code lang="en" className="text-sm font-mono truncate block">{text}</code>
@@ -225,31 +204,19 @@ export function VerificationPage() {
 
           <div className="space-y-2">
             <Label htmlFor="verification-input">Поле для введення</Label>
-            <div className="relative">
-              <Input
-                id="verification-input"
-                ref={recorder.inputRef}
-                value={recorder.typedText}
-                onChange={() => {}}
-                onKeyDown={recorder.handleKeyDown}
-                onKeyUp={recorder.handleKeyUp}
-                placeholder={recorder.isRecording ? 'Введіть текст…' : 'Натисніть «Почати набір»'}
-                disabled={!recorder.isRecording || isVerifying || !!lastResult}
-                className="keystroke-input text-lg pr-10"
-                autoComplete="off"
-                spellCheck={false}
-                type={showPassword ? 'text' : 'password'}
-              />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute right-2 top-1/2 -translate-y-1/2"
-                aria-label={showPassword ? 'Приховати введений текст' : 'Показати введений текст'}
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
-            </div>
+            <Input
+              id="verification-input"
+              ref={recorder.inputRef}
+              value={recorder.typedText}
+              onChange={() => {}}
+              onKeyDown={recorder.handleKeyDown}
+              onKeyUp={recorder.handleKeyUp}
+              placeholder={recorder.isRecording ? 'Введіть текст…' : 'Натисніть «Почати набір»'}
+              disabled={!recorder.isRecording || isVerifying || !!lastResult}
+              className="keystroke-input text-lg"
+              autoComplete="off"
+              spellCheck={false}
+            />
 
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Progress value={recorder.progress} className="flex-1 h-2" />
@@ -307,7 +274,7 @@ export function VerificationPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="p-4 rounded-lg bg-muted/50">
                 <p className="text-sm text-muted-foreground">Загальна оцінка</p>
-                <p className="text-3xl font-bold" style={{ color: getScoreColor(lastResult.score) }}>
+                <p className={cn('text-3xl font-bold', getScoreColor(lastResult.score))}>
                   {formatScore(lastResult.score)}
                 </p>
                 <Progress value={lastResult.score * 100} className="h-2 mt-2" />
@@ -328,7 +295,7 @@ export function VerificationPage() {
             </div>
 
             {lastResult.details.anomalyFlags.length > 0 && (
-              <div className="space-y-2">
+              <div className="flex flex-col items-start gap-2">
                 <h4 className="font-medium">Виявлені аномалії</h4>
                 {lastResult.details.anomalyFlags.map((flag, index) => (
                   <Badge key={index} variant={
@@ -356,7 +323,7 @@ function ScoreCard({ title, score, icon }: { title: string; score: number; icon:
     <div className="p-3 rounded-lg bg-muted/50 text-center">
       <span className="text-lg">{icon}</span>
       <p className="text-xs text-muted-foreground">{title}</p>
-      <p className="text-lg font-bold" style={{ color: getScoreColor(score) }}>
+      <p className={cn('text-lg font-bold', getScoreColor(score))}>
         {formatScore(score)}
       </p>
     </div>

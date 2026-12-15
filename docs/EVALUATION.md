@@ -31,28 +31,32 @@ cargo run --release --bin evaluate -- path/to/DSL-StrongPasswordData.csv --train
 
 | Train N | System EER (mean ± std) | Pooled EER @ threshold | Manhattan EER (mean ± std) | FAR @0.75 | FRR @0.75 | mean score genuine / impostor |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10  | 29.51% ± 17.71% | 31.20% @ 0.323 | 22.97% ± 13.75% | 0.11% | 99.84% | 0.387 / 0.206 |
-| 50  | 17.77% ± 13.32% | 21.17% @ 0.508 | 15.45% ± 10.51% | 0.85% | 89.23% | 0.602 / 0.282 |
-| 200 | 8.93% ± 7.68%   | 10.79% @ 0.631 | 9.62% ± 6.87%   | 1.70% | 44.04% | 0.745 / 0.325 |
+| 10  | 29.41% ± 17.61% | 31.04% @ 0.338 | 22.97% ± 13.75% | 0.16% | 99.72% | 0.405 / 0.215 |
+| 50  | 17.76% ± 13.28% | 20.90% @ 0.513 | 15.45% ± 10.51% | 0.93% | 85.70% | 0.612 / 0.286 |
+| 200 | 8.95% ± 7.67%   | 10.63% @ 0.634 | 9.62% ± 6.87%   | 1.76% | 41.24% | 0.751 / 0.328 |
 
-Counting `challenge` as a pass (accept + challenge): FAR 3.58% / 9.91% / 14.38% and
-FRR (reject only) 91.66% / 40.67% / 7.41% for N = 10 / 50 / 200.
+Counting `challenge` as a pass (accept + challenge): FAR 4.18% / 10.35% / 14.59% and
+FRR (reject only) 87.82% / 37.70% / 6.95% for N = 10 / 50 / 200.
+
+The similarity score treats the spread of any timing feature as at least 10 ms. A key or
+digraph seen once during enrollment has a measured deviation of 0; before this floor it was
+treated as 1 ms, so almost any human repeat scored 0 on it.
 
 ## Findings
 
 1. **Discrimination is reasonable once the profile is large.** With 200 samples the system
-   (8.9%) is on par with the classic scaled-Manhattan detector (9.6%).
+   (9.0%) is on par with the classic scaled-Manhattan detector (9.6%).
 2. **The default thresholds are not calibrated.** The system separates genuine from impostor
-   attempts (genuine mean 0.745 vs impostor 0.325 at N = 200), but the accept threshold of
+   attempts (genuine mean 0.751 vs impostor 0.328 at N = 200), but the accept threshold of
    0.75 sits at about the genuine mean, so roughly half of genuine attempts fail. With the
-   10-sample enrollment the app uses, genuine attempts average 0.387, so 99.8% are not
-   accepted at 0.75. The EER-optimal pooled threshold moves from 0.32 (N = 10) to 0.63
+   10-sample enrollment the app uses, genuine attempts average 0.405, so 99.7% are not
+   accepted at 0.75. The EER-optimal pooled threshold moves from 0.34 (N = 10) to 0.63
    (N = 200), so it depends strongly on profile size.
 3. **Why 0.75 is structurally too high.** The per-feature score is `exp(-z²/2)`. For a feature
    that really is Gaussian, its expected value is `1/√2 ≈ 0.707` even for the genuine user,
    so an average of such scores can hardly clear 0.75. Standard deviations estimated from a
    few samples make this worse.
-4. **Small profiles are the weak point.** EER rises from 8.9% to 29.5% when going from 200
+4. **Small profiles are the weak point.** EER rises from 9.0% to 29.4% when going from 200
    to 10 samples. Both the system and the baseline degrade, but the system degrades more.
 
 ## Limitations

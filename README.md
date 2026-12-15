@@ -294,9 +294,9 @@ Summary (per-subject EER, mean over 51 subjects; lower is better):
 
 | Enrollment samples | This system | Scaled Manhattan baseline |
 | ---: | ---: | ---: |
-| 10 | 29.5% | 23.0% |
+| 10 | 29.4% | 23.0% |
 | 50 | 17.8% | 15.5% |
-| 200 | 8.9% | 9.6% |
+| 200 | 9.0% | 9.6% |
 
 **Known issue:** the fixed accept threshold of 0.75 is not calibrated to the score
 distribution. With 10 enrollment samples almost every genuine attempt scores below it.

@@ -19,7 +19,9 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn, getScoreColor } from '@/lib/utils';
+import { cn, formatScore, getScoreColor } from '@/lib/utils';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import type { EnrollmentSession, EnrollmentStep, KeystrokeSequence } from '@keystroke-auth/shared';
 
 const sessionKey = ['enrollmentSession'];
@@ -37,6 +39,10 @@ export function EnrollmentPage() {
   const exercises = useQuery({
     queryKey: ['enrollmentSteps'],
     queryFn: () => api.getEnrollmentSteps(),
+  });
+  const profile = useQuery({
+    queryKey: ['keystrokeProfile'],
+    queryFn: () => api.getProfile(),
   });
   const session = completedSession ?? enrollment.data ?? null;
 
@@ -128,27 +134,35 @@ export function EnrollmentPage() {
     setStepResult(null);
   };
 
-  if (enrollment.isLoading || exercises.isLoading) return <p role="status">Завантажуємо вправи…</p>;
-  if (enrollment.isError || exercises.isError) return (
-    <div role="alert" className="space-y-3">
-      <p>Не вдалося завантажити вправи або стан реєстрації.</p>
-      <Button variant="outline" onClick={() => { void enrollment.refetch(); void exercises.refetch(); }}>
-        Спробувати ще раз
-      </Button>
-    </div>
-  );
+  if (enrollment.isLoading || exercises.isLoading || profile.isLoading) {
+    return <LoadingState>Завантажуємо вправи…</LoadingState>;
+  }
+  if (enrollment.isError || exercises.isError || profile.isError) {
+    return (
+      <ErrorState
+        message="Не вдалося завантажити вправи або стан реєстрації."
+        onRetry={() => { void enrollment.refetch(); void exercises.refetch(); void profile.refetch(); }}
+      />
+    );
+  }
+  if (!session && profile.data) {
+    return (
+      <EmptyState icon={CheckCircle} title="Профіль уже зареєстровано"
+        description="Щоб пройти вправи знову, спершу видаліть профіль на сторінці «Профіль».">
+        <Button asChild size="lg"><Link to="/verification">Підтвердити особу</Link></Button>
+        <Button asChild size="lg" variant="outline"><Link to="/profile">Переглянути профіль</Link></Button>
+      </EmptyState>
+    );
+  }
   if (!isComplete && !exercise) return <p role="alert">Поточна вправа недоступна.</p>;
 
   if (!session) {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Реєстрація профілю набору</h1>
-          <p className="text-muted-foreground">
-            Виконайте 10 вправ, щоб створити профіль набору.
-            Система запам’ятає ваш звичний ритм набору.
-          </p>
-        </div>
+      <div className="w-full space-y-6">
+        <PageHeader
+          title="Реєстрація профілю"
+          description="Виконайте 10 вправ, щоб створити профіль набору. Система запам’ятає ваш звичний ритм набору."
+        />
 
         <Card>
           <CardHeader>
@@ -161,7 +175,7 @@ export function EnrollmentPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
               {exercises.data?.map(({ challengeText: text, step }) => (
                 <div key={step} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
                   <Badge variant="outline" className="w-8 text-center">{step}</Badge>
@@ -180,8 +194,8 @@ export function EnrollmentPage() {
 
   if (isComplete) {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="text-center py-12">
+      <div className="w-full space-y-6">
+        <div className="text-center py-6">
           <CheckCircle className="h-16 w-16 text-green-500 mx-auto mb-4" />
           <h1 className="text-3xl font-bold tracking-tight">Реєстрацію завершено</h1>
           <p className="text-muted-foreground mt-2">
@@ -317,7 +331,7 @@ export function EnrollmentPage() {
                   {stepResult.success ? 'Крок виконано' : 'Якість нижча за потрібну'}
                 </h3>
                 <p className="text-muted-foreground">
-                  Оцінка якості <span className={getScoreColor(stepResult.quality)}>{(stepResult.quality * 100).toFixed(1)}%</span>
+                  Оцінка якості <span className={getScoreColor(stepResult.quality)}>{formatScore(stepResult.quality)}</span>
                   {exercise && (
                     <> · Потрібно {(exercise.minQuality * 100).toFixed(0)}%</>
                   )}

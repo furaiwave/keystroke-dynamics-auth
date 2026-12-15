@@ -6,6 +6,14 @@ use std::collections::HashMap;
 use crate::types::*;
 use crate::analyzer::KeystrokeAnalyzer;
 
+/// Smallest spread assumed for a timing feature, in milliseconds. A key or digraph
+/// seen only once has a measured deviation of 0, which would reject any human repeat.
+const MIN_STD_DEV_MS: f64 = 10.0;
+
+/// Observations of a key needed before a deviation from it counts as an anomaly.
+/// Two near-identical presses give a tiny spread and absurd z-scores.
+const MIN_OBSERVATIONS_FOR_ANOMALY: usize = 5;
+
 pub struct Verifier {
     config: ProcessorConfig,
 }
@@ -106,7 +114,7 @@ impl Verifier {
 
         // Build lookup map for profile hold times
         let profile_hold: HashMap<_, _> = profile.statistics.hold_times.iter()
-            .map(|s| (s.key.clone(), (s.mean, s.std_dev.max(1.0))))
+            .map(|s| (s.key.clone(), (s.mean, s.std_dev.max(MIN_STD_DEV_MS))))
             .collect();
 
         for timing in timings {
@@ -127,7 +135,7 @@ impl Verifier {
         let mut count = 0;
 
         let profile_flight: HashMap<_, _> = profile.statistics.flight_times.iter()
-            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(1.0))))
+            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(MIN_STD_DEV_MS))))
             .collect();
 
         for i in 0..timings.len().saturating_sub(1) {
@@ -148,7 +156,7 @@ impl Verifier {
         let mut count = 0;
 
         let profile_pp: HashMap<_, _> = profile.statistics.press_press_times.iter()
-            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(1.0))))
+            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(MIN_STD_DEV_MS))))
             .collect();
 
         for i in 0..timings.len().saturating_sub(1) {
@@ -169,7 +177,7 @@ impl Verifier {
         let mut count = 0;
 
         let profile_rr: HashMap<_, _> = profile.statistics.release_release_times.iter()
-            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(1.0))))
+            .map(|s| (s.digraph.clone(), (s.mean, s.std_dev.max(MIN_STD_DEV_MS))))
             .collect();
 
         for i in 0..timings.len().saturating_sub(1) {
@@ -252,6 +260,7 @@ impl Verifier {
 
         // 1. Timing deviations (per key)
         let profile_hold: HashMap<_, _> = profile.statistics.hold_times.iter()
+            .filter(|s| s.count >= MIN_OBSERVATIONS_FOR_ANOMALY)
             .map(|s| (s.key.clone(), (s.mean, s.std_dev)))
             .collect();
 

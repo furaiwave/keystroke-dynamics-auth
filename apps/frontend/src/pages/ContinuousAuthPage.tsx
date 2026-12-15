@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn, formatScore, getScoreColor, getDecisionColor, decisionLabels, sessionStatusLabels } from '@/lib/utils';
+import { PageHeader } from '@/components/PageHeader';
+import { ErrorState, LoadingState, NoProfile } from '@/components/States';
 import type { VerificationResult, ContinuousAuthConfig } from '@keystroke-auth/shared';
 
 const CHALLENGE_TEXTS = [
@@ -79,25 +81,10 @@ export function ContinuousAuthPage() {
     onError: (error) => toast.error(error.message),
   });
 
-  if (isLoading) return <p role="status" className="text-muted-foreground">Завантажуємо профіль набору…</p>;
-  if (isError) return <div role="alert" className="space-y-3">
-    <p>Не вдалося завантажити профіль набору.</p>
-    <Button variant="outline" onClick={() => void refetch()}>Спробувати ще раз</Button>
-  </div>;
-
+  if (isLoading) return <LoadingState>Завантажуємо профіль набору…</LoadingState>;
+  if (isError) return <ErrorState message="Не вдалося завантажити профіль набору." onRetry={() => void refetch()} />;
   if (!profile) {
-    return (
-      <div className="w-full text-center py-12">
-        <Shield className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
-        <h1 className="text-2xl font-bold">Профіль набору відсутній</h1>
-        <p className="text-muted-foreground mt-2 mb-6">
-          Створіть профіль набору, щоб почати безперервну перевірку.
-        </p>
-        <Button asChild size="lg">
-          <a href="/enrollment">Зареєструвати профіль</a>
-        </Button>
-      </div>
-    );
+    return <NoProfile icon={Shield} description="Створіть профіль набору, щоб почати безперервну перевірку." />;
   }
 
   const riskColor = continuousAuth.riskScore >= 0.7 ? 'text-red-600' : 
@@ -107,17 +94,15 @@ export function ContinuousAuthPage() {
 
   return (
     <div className="w-full space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Безперервна перевірка</h1>
-          <p className="text-muted-foreground">
-            Перевіряйте особу за ритмом набору в реальному часі
-          </p>
-        </div>
-        <Badge variant={continuousAuth.isConnected ? 'success' : 'destructive'} className="text-sm">
-          {continuousAuth.isConnected ? 'Підключено' : 'Відключено'}
-        </Badge>
-      </div>
+      <PageHeader
+        title="Безперервна перевірка"
+        description="Перевіряйте особу за ритмом набору в реальному часі"
+        aside={
+          <Badge variant={continuousAuth.isConnected ? 'success' : 'destructive'} className="text-sm">
+            {continuousAuth.isConnected ? 'Підключено' : 'Відключено'}
+          </Badge>
+        }
+      />
 
       {/* Session controls */}
       <Card>
@@ -169,8 +154,8 @@ export function ContinuousAuthPage() {
                   <TrendingUp className={cn('h-6 w-6', riskColor)} />
                   <span className="text-sm font-medium text-muted-foreground">Оцінка ризику</span>
                 </div>
-                <div className="text-5xl font-bold" style={{ color: riskColor }}>
-                  {(continuousAuth.riskScore * 100).toFixed(1)}%
+                <div className={cn('text-5xl font-bold', riskColor)}>
+                  {formatScore(continuousAuth.riskScore)}
                 </div>
                 <Progress value={continuousAuth.riskScore * 100} className="h-3 mt-4" />
                 <p className="text-sm text-muted-foreground mt-2">
@@ -183,8 +168,14 @@ export function ContinuousAuthPage() {
                 <StatCard title="Ідентифікатор сеансу" value={continuousAuth.sessionId?.slice(0, 8) + '...'} icon={<Activity className="h-4 w-4" />} />
                 <StatCard title="Перевірки" value={history.length.toString()} icon={<Shield className="h-4 w-4" />} />
                 <StatCard title="Сповіщення" value={alerts.length.toString()} icon={<AlertTriangle className="h-4 w-4" />} />
-                <StatCard title="Стан сеансу" value={continuousAuth.sessionId ? 'Активний' : 'Неактивний'} icon={<Zap className="h-4 w-4" />} />
+                <StatCard title="Стан сеансу" value={continuousAuth.status === 'active' ? 'Активний' : 'Обмежений'} icon={<Zap className="h-4 w-4" />} />
               </div>
+
+              {continuousAuth.status && continuousAuth.status !== 'active' && (
+                <p role="alert" className="rounded-lg border border-yellow-500 bg-yellow-50 p-3 text-sm">
+                  Перевірку призупинено: {sessionStatusLabels[continuousAuth.status].toLowerCase()}. Зупиніть сеанс і почніть новий.
+                </p>
+              )}
 
               {/* Controls */}
               <div className="flex gap-3">
@@ -288,7 +279,7 @@ export function ContinuousAuthPage() {
 
           <TabsContent value="history">
             <Card>
-              <CardContent className="pt-0">
+              <CardContent className="pt-6">
                 {history.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     Перевірок ще немає. Почніть набирати текст.
@@ -306,7 +297,7 @@ export function ContinuousAuthPage() {
 
           <TabsContent value="alerts">
             <Card>
-              <CardContent className="pt-0">
+              <CardContent className="pt-6">
                 {alerts.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     Сповіщень немає.
@@ -357,7 +348,7 @@ function VerificationRow({ verification, index, historyLength }: { verification:
         <span className="text-muted-foreground">
           {new Date(verification.timestamp).toLocaleTimeString('uk-UA')}
         </span>
-        <span className="text-muted-foreground">Ризик: +{(verification.riskContribution * 100).toFixed(1)}%</span>
+        <span className="text-muted-foreground">Ризик: +{formatScore(verification.riskContribution)}</span>
       </div>
     </div>
   );

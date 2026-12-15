@@ -15,12 +15,15 @@ import {
   CheckCircle,
   Trash2,
   User,
-  Loader2,
+  RefreshCw,
   Settings,
   XCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn, formatScore, getScoreColor, getDecisionColor, decisionLabels, stageLabels } from '@/lib/utils';
+import { cn, formatScore, getScoreColor } from '@/lib/utils';
+import { PageHeader } from '@/components/PageHeader';
+import { ErrorState, LoadingState, NoProfile } from '@/components/States';
+import { AttemptRow } from '@/components/AttemptRow';
 import type { AuthAttempt } from '@keystroke-auth/shared';
 
 export function ProfilePage() {
@@ -49,36 +52,19 @@ export function ProfilePage() {
     onError: () => toast.error('Не вдалося видалити профіль'),
   });
 
-  if (isLoading) return <p role="status">Завантажуємо профіль набору…</p>;
-  if (isError) return (
-    <div role="alert" className="space-y-3">
-      <p>Не вдалося завантажити профіль набору.</p>
-      <Button variant="outline" onClick={() => void refetch()}>Спробувати ще раз</Button>
-    </div>
-  );
+  if (isLoading) return <LoadingState>Завантажуємо профіль набору…</LoadingState>;
+  if (isError) return <ErrorState message="Не вдалося завантажити профіль набору." onRetry={() => void refetch()} />;
   if (!profile) {
-    return (
-      <div className="w-full text-center py-12">
-        <ShieldCheck className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
-        <h1 className="text-2xl font-bold">Профіль набору відсутній</h1>
-        <p className="text-muted-foreground mt-2 mb-6">
-          Створіть профіль набору, щоб увімкнути автентифікацію за ритмом набору.
-        </p>
-        <Button asChild size="lg">
-          <a href="/enrollment">Зареєструвати профіль</a>
-        </Button>
-      </div>
-    );
+    return <NoProfile icon={ShieldCheck} description="Створіть профіль набору, щоб увімкнути автентифікацію за ритмом набору." />;
   }
+
+  const keyRows = [...profile.statistics.holdTimes]
+    .sort((a, b) => b.count - a.count)
+    .map(hold => ({ hold, flight: flightAfterKey(profile.statistics.flightTimes, hold.key) }));
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Профіль і аналітика</h1>
-        <p className="text-muted-foreground">
-          Переглядайте статистику та керуйте профілем набору
-        </p>
-      </div>
+      <PageHeader title="Профіль і аналітика" description="Переглядайте статистику та керуйте профілем набору" />
 
       {/* Profile overview */}
       <Card>
@@ -102,7 +88,7 @@ export function ProfilePage() {
               value={profile.sampleCount.toString()} 
               icon={<Activity className="h-5 w-5" />}
               color="text-blue-600"
-              progress={Math.min(1, profile.sampleCount / 20)}
+              progress={Math.min(1, profile.sampleCount / 10)}
             />
             <StatCard 
               title="Версія" 
@@ -146,7 +132,7 @@ export function ProfilePage() {
 
           <div className="flex gap-3 pt-4">
             <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ['keystrokeProfile'] })}>
-              <Loader2 className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-2" />
               Оновити
             </Button>
             <Button variant="destructive" onClick={() => {
@@ -163,7 +149,7 @@ export function ProfilePage() {
 
       {/* Tabs for detailed views */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="overview">Огляд</TabsTrigger>
           <TabsTrigger value="statistics">Статистика</TabsTrigger>
           <TabsTrigger value="history">Історія автентифікації</TabsTrigger>
@@ -220,7 +206,7 @@ export function ProfilePage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {profile.statistics.holdTimes
+                  {[...profile.statistics.holdTimes]
                     .sort((a: { count: number }, b: { count: number }) => b.count - a.count)
                     .slice(0, 20)
                     .map((stat: { key: string; mean: number; stdDev: number; count: number }) => (
@@ -236,7 +222,7 @@ export function ProfilePage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {profile.statistics.flightTimes
+                  {[...profile.statistics.flightTimes]
                     .sort((a: { count: number }, b: { count: number }) => b.count - a.count)
                     .slice(0, 20)
                     .map((stat: { digraph: string; mean: number; stdDev: number; count: number }) => (
@@ -252,7 +238,7 @@ export function ProfilePage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {profile.statistics.pressPressTimes
+                  {[...profile.statistics.pressPressTimes]
                     .sort((a: { count: number }, b: { count: number }) => b.count - a.count)
                     .slice(0, 20)
                     .map((stat: { digraph: string; mean: number; stdDev: number; count: number }) => (
@@ -268,7 +254,7 @@ export function ProfilePage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {profile.statistics.releaseReleaseTimes
+                  {[...profile.statistics.releaseReleaseTimes]
                     .sort((a: { count: number }, b: { count: number }) => b.count - a.count)
                     .slice(0, 20)
                     .map((stat: { digraph: string; mean: number; stdDev: number; count: number }) => (
@@ -299,38 +285,7 @@ export function ProfilePage() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {history?.items.map((attempt: AuthAttempt) => (
-                    <div
-                      key={attempt.id}
-                      className={cn(
-                        'flex items-center justify-between p-3 rounded-lg border',
-                        getDecisionColor(attempt.decision)
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={cn(
-                            'h-2 w-2 rounded-full',
-                            attempt.success ? 'bg-green-500' : 'bg-red-500'
-                          )}
-                        />
-                        <div>
-                          <p className="text-sm font-medium capitalize">{stageLabels[attempt.stage] ?? 'Перевірка'}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(attempt.timestamp).toLocaleString('uk-UA')}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className={cn('text-sm font-medium', getScoreColor(attempt.score))}>
-                          {formatScore(attempt.score)}
-                        </span>
-                        <Badge variant={attempt.success ? 'success' : 'destructive'}>
-                          {decisionLabels[attempt.decision] ?? 'Невідомий результат'}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
+                  {history.items.map((attempt: AuthAttempt) => <AttemptRow key={attempt.id} attempt={attempt} />)}
                 </div>
               )}
             </CardContent>
@@ -356,19 +311,16 @@ export function ProfilePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {profile.statistics.holdTimes.map((holdStat: { key: string; mean: number; stdDev: number; count: number }) => {
-                      const flightStat = profile.statistics.flightTimes.find((f: { digraph: string }) => f.digraph.startsWith(holdStat.key));
-                      return (
-                        <tr key={holdStat.key} className="border-b">
-                          <td className="py-2 font-mono font-medium">{holdStat.key === ' ' ? 'Пробіл' : holdStat.key}</td>
-                          <td className="py-2 text-right">{holdStat.mean.toFixed(1)} мс</td>
-                          <td className="py-2 text-right">{holdStat.stdDev.toFixed(1)} мс</td>
-                          <td className="py-2 text-right">{flightStat?.mean.toFixed(1) || '-'} мс</td>
-                          <td className="py-2 text-right">{flightStat?.stdDev.toFixed(1) || '-'} мс</td>
-                          <td className="py-2 text-right">{holdStat.count}</td>
-                        </tr>
-                      );
-                    })}
+                    {keyRows.map(({ hold, flight }) => (
+                      <tr key={hold.key} className="border-b">
+                        <td className="py-2 font-mono font-medium">{keyLabel(hold.key)}</td>
+                        <td className="py-2 text-right">{hold.mean.toFixed(1)} мс</td>
+                        <td className="py-2 text-right">{hold.stdDev.toFixed(1)} мс</td>
+                        <td className="py-2 text-right">{flight ? `${flight.mean.toFixed(1)} мс` : '—'}</td>
+                        <td className="py-2 text-right">{flight ? `${flight.stdDev.toFixed(1)} мс` : '—'}</td>
+                        <td className="py-2 text-right">{hold.count}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -447,9 +399,9 @@ function HealthMetric({
 }) {
   const progress = Math.min(1, value / target);
   const statusColors = {
-    good: 'text-green-600 bg-green-100 dark:bg-green-900/30',
-    warning: 'text-yellow-600 bg-yellow-100 dark:bg-yellow-900/30',
-    poor: 'text-red-600 bg-red-100 dark:bg-red-900/30',
+    good: 'text-green-600',
+    warning: 'text-yellow-600',
+    poor: 'text-red-600',
   };
   const statusIcons = {
     good: CheckCircle,
@@ -462,17 +414,17 @@ function HealthMetric({
     <div className="p-4 rounded-lg bg-muted/50">
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium">{label}</span>
-        <StatusIcon className={cn('h-4 w-4', statusColors[status].replace('bg-', 'text-'))} />
+        <StatusIcon className={cn('h-4 w-4', statusColors[status])} />
       </div>
       <div className="flex items-baseline gap-2 mb-2">
         <span className="text-2xl font-bold">
-          {format === 'percent' ? `${(value * 100).toFixed(1)}%` : `${value.toFixed(1)}${unit ? ' ' + unit : ''}`}
+          {format === 'percent' ? formatScore(value) : `${Math.round(value)}${unit ? ' ' + unit : ''}`}
         </span>
-        <span className="text-sm text-muted-foreground">/ {format === 'percent' ? '100%' : target + unit}</span>
+        <span className="text-sm text-muted-foreground">ціль: {format === 'percent' ? `${target * 100}%` : `${target} ${unit}`}</span>
       </div>
       <Progress value={progress * 100} className="h-2" />
       <p className="text-xs text-muted-foreground mt-1">
-        {progress >= 1 ? 'Цілі досягнуто' : `${((1 - progress) * 100).toFixed(0)}% до цілі`}
+        {progress >= 1 ? 'Ціль досягнута' : `${((1 - progress) * 100).toFixed(0)}% до цілі`}
       </p>
     </div>
   );
@@ -481,7 +433,7 @@ function HealthMetric({
 function StatRow({ label, mean, stdDev, count }: { label: string; mean: number; stdDev: number; count: number }) {
   return (
     <div className="flex items-center justify-between p-2 rounded bg-muted/50 text-sm">
-      <span className="font-mono font-medium">{label}</span>
+      <span className="font-mono font-medium">{keyLabel(label)}</span>
       <div className="flex items-center gap-4 text-right">
         <span>{mean.toFixed(1)} мс</span>
         <span className="text-muted-foreground">±{stdDev.toFixed(1)}</span>
@@ -489,4 +441,22 @@ function StatRow({ label, mean, stdDev, count }: { label: string; mean: number; 
       </div>
     </div>
   );
+}
+
+function keyLabel(keys: string) {
+  return keys === ' ' ? 'Пробіл' : keys.replace(/ /g, '␣');
+}
+
+/** Flight time after a key, averaged over every digraph that starts with it. */
+function flightAfterKey(
+  digraphs: { digraph: string; mean: number; stdDev: number; count: number }[],
+  key: string,
+) {
+  const after = digraphs.filter(({ digraph }) =>
+    (digraph.startsWith('Backspace') ? 'Backspace' : digraph[0]) === key);
+  const count = after.reduce((sum, item) => sum + item.count, 0);
+  if (!count) return null;
+  const average = (value: (item: (typeof after)[number]) => number) =>
+    after.reduce((sum, item) => sum + value(item) * item.count, 0) / count;
+  return { mean: average(item => item.mean), stdDev: average(item => item.stdDev) };
 }
